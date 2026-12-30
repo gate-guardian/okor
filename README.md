@@ -142,7 +142,7 @@ repositories {
 }
 
 dependencies {
-    implementation("dev.gateguardian:okor:1.0.0")
+    implementation("dev.gateguardian:okor:1.1.0")
 }
 ```
 <!-- x-release-please-end-version -->
