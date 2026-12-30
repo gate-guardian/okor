@@ -2,6 +2,7 @@
 
 package dev.gateguardian.okor;
 
+import static dev.gateguardian.okor.TestAssertions.assertRejectsNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -25,6 +26,10 @@ final class ResultTest {
         Result<Integer, String> err = Result.err("missing");
         Predicate<Number> positive = n -> n.intValue() > 0;
 
+        assertTrue(ok.isOk());
+        assertFalse(ok.isErr());
+        assertTrue(err.isErr());
+        assertFalse(err.isOk());
         assertTrue(ok.isOk(positive));
         assertFalse(ok.isOk(port -> port == 80));
         assertFalse(err.isOk(port -> fail()));
@@ -127,40 +132,43 @@ final class ResultTest {
     void rejectsNullArgumentsEvenOnTheSkippedBranch() {
         Result<String, String> ok = Result.ok("v");
         Result<String, String> err = Result.err("e");
-        assertThrows(NullPointerException.class, () -> err.isOk(null));
-        assertThrows(NullPointerException.class, () -> ok.isErr(null));
-        assertThrows(NullPointerException.class, () -> err.map(null));
-        assertThrows(NullPointerException.class, () -> ok.mapErr(null));
-        assertThrows(NullPointerException.class, () -> err.mapBoth(null, e -> e));
-        assertThrows(NullPointerException.class, () -> ok.mapBoth(v -> v, null));
-        assertThrows(NullPointerException.class, () -> err.ensure(null, v -> v));
-        assertThrows(NullPointerException.class, () -> ok.ensure(v -> true, null));
-        assertThrows(NullPointerException.class, () -> err.flatMap(null));
-        assertThrows(NullPointerException.class, () -> ok.flatMapErr(null));
-        assertThrows(NullPointerException.class, () -> err.inspect(null));
-        assertThrows(NullPointerException.class, () -> ok.inspectErr(null));
-        assertThrows(NullPointerException.class, () -> err.fold(null, e -> e));
-        assertThrows(NullPointerException.class, () -> ok.fold(v -> v, null));
-        assertThrows(NullPointerException.class, () -> ok.orElse(null));
-        assertThrows(NullPointerException.class, () -> ok.orElseMap(null));
-        assertThrows(NullPointerException.class, () -> ok.orElseThrow(null));
-        assertThrows(NullPointerException.class, () -> ok.expect(null));
+        assertRejectsNull(() -> err.isOk(null));
+        assertRejectsNull(() -> ok.isErr(null));
+        assertRejectsNull(() -> err.map(null));
+        assertRejectsNull(() -> ok.mapErr(null));
+        assertRejectsNull(() -> err.mapBoth(null, e -> e));
+        assertRejectsNull(() -> ok.mapBoth(v -> v, null));
+        assertRejectsNull(() -> err.ensure(null, v -> v));
+        assertRejectsNull(() -> ok.ensure(v -> true, null));
+        assertRejectsNull(() -> err.flatMap(null));
+        assertRejectsNull(() -> ok.flatMapErr(null));
+        assertRejectsNull(() -> err.inspect(null));
+        assertRejectsNull(() -> ok.inspectErr(null));
+        assertRejectsNull(() -> err.fold(null, e -> e));
+        assertRejectsNull(() -> ok.fold(v -> v, null));
+        assertRejectsNull(() -> ok.orElse(null));
+        assertRejectsNull(() -> ok.orElseMap(null));
+        assertRejectsNull(() -> ok.orElseThrow(null));
+        assertRejectsNull(() -> ok.expect(null));
     }
 
     @Test
     @SuppressWarnings("NullAway")
     void rejectsNullPayloadsAndCallbackResults() {
-        assertThrows(NullPointerException.class, () -> Result.ok(null));
-        assertThrows(NullPointerException.class, () -> Result.err(null));
+        assertRejectsNull(() -> Result.ok(null));
+        assertRejectsNull(() -> Result.err(null));
         Result<String, String> ok = Result.ok("v");
         Result<String, String> err = Result.err("e");
-        assertThrows(NullPointerException.class, () -> ok.ensure(v -> false, v -> null));
-        assertThrows(NullPointerException.class, () -> ok.mapBoth(v -> null, e -> e));
-        assertThrows(NullPointerException.class, () -> err.mapBoth(v -> v, e -> null));
-        assertThrows(NullPointerException.class, () -> ok.flatMap(v -> null));
-        assertThrows(NullPointerException.class, () -> err.flatMapErr(e -> null));
-        assertThrows(NullPointerException.class, () -> ok.fold(v -> null, e -> e));
-        assertThrows(NullPointerException.class, () -> err.fold(v -> v, e -> null));
-        assertThrows(NullPointerException.class, () -> err.orElseMap(e -> null));
+        assertRejectsNull(() -> ok.map(v -> null));
+        assertRejectsNull(() -> err.mapErr(e -> null));
+        assertRejectsNull(() -> ok.ensure(v -> false, v -> null));
+        assertRejectsNull(() -> ok.mapBoth(v -> null, e -> e));
+        assertRejectsNull(() -> err.mapBoth(v -> v, e -> null));
+        assertRejectsNull(() -> ok.flatMap(v -> null));
+        assertRejectsNull(() -> err.flatMapErr(e -> null));
+        assertRejectsNull(() -> ok.fold(v -> null, e -> e));
+        assertRejectsNull(() -> err.fold(v -> v, e -> null));
+        assertRejectsNull(() -> err.orElseMap(e -> null));
+        assertRejectsNull(() -> err.orElseThrow(e -> null));
     }
 }

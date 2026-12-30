@@ -2,6 +2,7 @@
 
 package dev.gateguardian.okor;
 
+import static dev.gateguardian.okor.TestAssertions.assertRejectsNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -25,11 +26,13 @@ final class PairTest {
     @Test
     @SuppressWarnings("NullAway")
     void rejectsNullComponentsAndMappingResults() {
-        assertThrows(NullPointerException.class, () -> Pair.of(null, 1));
-        assertThrows(NullPointerException.class, () -> Pair.of(1, null));
+        assertRejectsNull(() -> Pair.of(null, 1));
+        assertRejectsNull(() -> Pair.of(1, null));
 
         Pair<String, Integer> pair = Pair.of("a", 1);
-        assertThrows(NullPointerException.class, () -> pair.mapFirst(s -> null));
-        assertThrows(NullPointerException.class, () -> pair.mapSecond(i -> null));
+        assertRejectsNull(() -> pair.mapFirst(null));
+        assertRejectsNull(() -> pair.mapSecond(null));
+        assertRejectsNull(() -> pair.mapFirst(s -> null));
+        assertRejectsNull(() -> pair.mapSecond(i -> null));
     }
 }

@@ -2,10 +2,10 @@
 
 package dev.gateguardian.okor;
 
+import static dev.gateguardian.okor.TestAssertions.assertRejectsNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -25,6 +25,10 @@ final class EitherTest {
         Either<String, Integer> right = Either.right(42);
         Predicate<CharSequence> empty = CharSequence::isEmpty;
 
+        assertTrue(left.isLeft());
+        assertFalse(left.isRight());
+        assertTrue(right.isRight());
+        assertFalse(right.isLeft());
         assertTrue(left.isLeft("text"::equals));
         assertFalse(left.isLeft(empty));
         assertFalse(right.isLeft(text -> fail()));
@@ -108,24 +112,24 @@ final class EitherTest {
     @Test
     @SuppressWarnings("NullAway")
     void rejectsNullValuesAndSkippedCallbacks() {
-        assertThrows(NullPointerException.class, () -> Either.left(null));
-        assertThrows(NullPointerException.class, () -> Either.right(null));
+        assertRejectsNull(() -> Either.left(null));
+        assertRejectsNull(() -> Either.right(null));
 
         Either<String, String> left = Either.left("l");
         Either<String, String> right = Either.right("r");
 
-        assertThrows(NullPointerException.class, () -> right.isLeft(null));
-        assertThrows(NullPointerException.class, () -> left.isRight(null));
-        assertThrows(NullPointerException.class, () -> right.mapLeft(null));
-        assertThrows(NullPointerException.class, () -> left.mapRight(null));
-        assertThrows(NullPointerException.class, () -> right.mapBoth(null, r -> fail()));
-        assertThrows(NullPointerException.class, () -> left.mapBoth(l -> fail(), null));
-        assertThrows(NullPointerException.class, () -> right.flatMapLeft(null));
-        assertThrows(NullPointerException.class, () -> left.flatMapRight(null));
-        assertThrows(NullPointerException.class, () -> right.inspectLeft(null));
-        assertThrows(NullPointerException.class, () -> left.inspectRight(null));
-        assertThrows(NullPointerException.class, () -> right.fold(null, r -> r));
-        assertThrows(NullPointerException.class, () -> left.fold(l -> l, null));
+        assertRejectsNull(() -> right.isLeft(null));
+        assertRejectsNull(() -> left.isRight(null));
+        assertRejectsNull(() -> right.mapLeft(null));
+        assertRejectsNull(() -> left.mapRight(null));
+        assertRejectsNull(() -> right.mapBoth(null, r -> fail()));
+        assertRejectsNull(() -> left.mapBoth(l -> fail(), null));
+        assertRejectsNull(() -> right.flatMapLeft(null));
+        assertRejectsNull(() -> left.flatMapRight(null));
+        assertRejectsNull(() -> right.inspectLeft(null));
+        assertRejectsNull(() -> left.inspectRight(null));
+        assertRejectsNull(() -> right.fold(null, r -> r));
+        assertRejectsNull(() -> left.fold(l -> l, null));
     }
 
     @Test
@@ -134,11 +138,13 @@ final class EitherTest {
         Either<String, String> left = Either.left("l");
         Either<String, String> right = Either.right("r");
 
-        assertThrows(NullPointerException.class, () -> left.mapBoth(l -> null, r -> r));
-        assertThrows(NullPointerException.class, () -> right.mapBoth(l -> l, r -> null));
-        assertThrows(NullPointerException.class, () -> left.flatMapLeft(l -> null));
-        assertThrows(NullPointerException.class, () -> right.flatMapRight(r -> null));
-        assertThrows(NullPointerException.class, () -> left.fold(l -> null, r -> r));
-        assertThrows(NullPointerException.class, () -> right.fold(l -> l, r -> null));
+        assertRejectsNull(() -> left.mapLeft(l -> null));
+        assertRejectsNull(() -> right.mapRight(r -> null));
+        assertRejectsNull(() -> left.mapBoth(l -> null, r -> r));
+        assertRejectsNull(() -> right.mapBoth(l -> l, r -> null));
+        assertRejectsNull(() -> left.flatMapLeft(l -> null));
+        assertRejectsNull(() -> right.flatMapRight(r -> null));
+        assertRejectsNull(() -> left.fold(l -> null, r -> r));
+        assertRejectsNull(() -> right.fold(l -> l, r -> null));
     }
 }

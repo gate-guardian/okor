@@ -2,9 +2,12 @@
 
 package dev.gateguardian.okor;
 
+import static java.util.Objects.requireNonNull;
+
+import dev.gateguardian.okor.Result.Err;
+import dev.gateguardian.okor.Result.Ok;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -45,6 +48,7 @@ public final class Results {
         return Collector.of(FirstErrorAcc<T, E>::new, FirstErrorAcc::add, FirstErrorAcc::merge, FirstErrorAcc::finish);
     }
 
+    /** Collects all errors in encounter order, discarding buffered values after the first error. */
     public static <T, E> Collector<Result<T, E>, ?, Result<List<T>, List<E>>> toListOrAllErrors() {
         return Collector.of(AllErrorsAcc<T, E>::new, AllErrorsAcc::add, AllErrorsAcc::merge, AllErrorsAcc::finish);
     }
@@ -57,13 +61,14 @@ public final class Results {
         }
     }
 
+    /** Keeps both values and errors in encounter order. */
     public static <T, E> Collector<Result<T, E>, ?, Partition<T, E>> toPartition() {
         return Collector.of(PartitionAcc<T, E>::new, PartitionAcc::add, PartitionAcc::merge, PartitionAcc::finish);
     }
 
     /** Removes one level of nesting, returning the inner result or the outer error unchanged. */
     public static <T, E> Result<T, E> flatten(Result<Result<T, E>, E> nested) {
-        Objects.requireNonNull(nested, "nested must not be null");
+        requireNonNull(nested, "nested must not be null");
         return nested.flatMap(Function.identity());
     }
 
@@ -78,16 +83,16 @@ public final class Results {
     /** Maps sequentially and stops at the first error. On success the list is unmodifiable. */
     public static <A, T, E> Result<List<T>, E> mapUntilError(
             Iterable<? extends A> inputs, Function<? super A, ? extends Result<? extends T, ? extends E>> mapper) {
-        Objects.requireNonNull(inputs, "inputs must not be null");
-        Objects.requireNonNull(mapper, "mapper must not be null");
+        requireNonNull(inputs, "inputs must not be null");
+        requireNonNull(mapper, "mapper must not be null");
         var values = new ArrayList<T>();
         for (A element : inputs) {
-            Objects.requireNonNull(element, "element must not be null");
-            var result = Objects.requireNonNull(mapper.apply(element), "mapper returned null");
+            requireNonNull(element, "element must not be null");
+            var result = requireNonNull(mapper.apply(element), "mapper returned null");
             switch (result) {
-                case Result.Ok(var value) -> values.add(value);
-                case Result.Err<?, ? extends E> err -> {
-                    return Result.Err.propagate(err);
+                case Ok(var value) -> values.add(value);
+                case Err<?, ? extends E> err -> {
+                    return Err.propagate(err);
                 }
             }
         }
@@ -101,13 +106,13 @@ public final class Results {
      */
     public static <T, X extends Exception> Result<T, X> catching(
             Class<X> exceptionType, ThrowingSupplier<T, X> supplier) {
-        Objects.requireNonNull(exceptionType, "exceptionType must not be null");
-        Objects.requireNonNull(supplier, "supplier must not be null");
+        requireNonNull(exceptionType, "exceptionType must not be null");
+        requireNonNull(supplier, "supplier must not be null");
         T value;
         try {
             value = supplier.get();
         } catch (Exception e) {
-            return capture(exceptionType, e);
+            return Result.err(castOrRethrow(exceptionType, e));
         }
         return Result.ok(value);
     }
@@ -115,31 +120,40 @@ public final class Results {
     /** Uses the exception policy of {@link #catching(Class, ThrowingSupplier)}. */
     public static <X extends Exception> Result<Unit, X> runCatching(
             Class<X> exceptionType, ThrowingRunnable<X> action) {
-        Objects.requireNonNull(exceptionType, "exceptionType must not be null");
-        Objects.requireNonNull(action, "action must not be null");
+        requireNonNull(exceptionType, "exceptionType must not be null");
+        requireNonNull(action, "action must not be null");
         try {
             action.run();
         } catch (Exception e) {
-            return capture(exceptionType, e);
+            return Result.err(castOrRethrow(exceptionType, e));
         }
         return Result.ok();
+    }
+
+    // The unchecked throw preserves even an undeclared checked exception without wrapping it.
+    @SuppressWarnings("unchecked")
+    private static <X extends Exception, E extends Exception> X castOrRethrow(Class<X> type, Exception e) throws E {
+        if (type.isInstance(e)) {
+            return type.cast(e);
+        }
+        throw (E) e;
     }
 
     public static <A, B, R, E> Result<R, E> zip(
             Result<A, ? extends E> first,
             Result<B, ? extends E> second,
             BiFunction<? super A, ? super B, ? extends R> combiner) {
-        Objects.requireNonNull(first, "first must not be null");
-        Objects.requireNonNull(second, "second must not be null");
-        Objects.requireNonNull(combiner, "combiner must not be null");
-        if (first instanceof Result.Err<A, ? extends E> err) {
-            return Result.Err.propagate(err);
+        requireNonNull(first, "first must not be null");
+        requireNonNull(second, "second must not be null");
+        requireNonNull(combiner, "combiner must not be null");
+        if (first instanceof Err<A, ? extends E> err) {
+            return Err.propagate(err);
         }
-        if (second instanceof Result.Err<B, ? extends E> err) {
-            return Result.Err.propagate(err);
+        if (second instanceof Err<B, ? extends E> err) {
+            return Err.propagate(err);
         }
-        A a = ((Result.Ok<A, ?>) first).value();
-        B b = ((Result.Ok<B, ?>) second).value();
+        A a = ((Ok<A, ?>) first).value();
+        B b = ((Ok<B, ?>) second).value();
         return Result.ok(combiner.apply(a, b));
     }
 
@@ -148,22 +162,22 @@ public final class Results {
             Result<B, ? extends E> second,
             Result<C, ? extends E> third,
             TriFunction<? super A, ? super B, ? super C, ? extends R> combiner) {
-        Objects.requireNonNull(first, "first must not be null");
-        Objects.requireNonNull(second, "second must not be null");
-        Objects.requireNonNull(third, "third must not be null");
-        Objects.requireNonNull(combiner, "combiner must not be null");
-        if (first instanceof Result.Err<A, ? extends E> err) {
-            return Result.Err.propagate(err);
+        requireNonNull(first, "first must not be null");
+        requireNonNull(second, "second must not be null");
+        requireNonNull(third, "third must not be null");
+        requireNonNull(combiner, "combiner must not be null");
+        if (first instanceof Err<A, ? extends E> err) {
+            return Err.propagate(err);
         }
-        if (second instanceof Result.Err<B, ? extends E> err) {
-            return Result.Err.propagate(err);
+        if (second instanceof Err<B, ? extends E> err) {
+            return Err.propagate(err);
         }
-        if (third instanceof Result.Err<C, ? extends E> err) {
-            return Result.Err.propagate(err);
+        if (third instanceof Err<C, ? extends E> err) {
+            return Err.propagate(err);
         }
-        A a = ((Result.Ok<A, ?>) first).value();
-        B b = ((Result.Ok<B, ?>) second).value();
-        C c = ((Result.Ok<C, ?>) third).value();
+        A a = ((Ok<A, ?>) first).value();
+        B b = ((Ok<B, ?>) second).value();
+        C c = ((Ok<C, ?>) third).value();
         return Result.ok(combiner.apply(a, b, c));
     }
 
@@ -171,10 +185,10 @@ public final class Results {
             Result<A, ? extends E> first,
             Result<B, ? extends E> second,
             BiFunction<? super A, ? super B, ? extends R> combiner) {
-        Objects.requireNonNull(first, "first must not be null");
-        Objects.requireNonNull(second, "second must not be null");
-        Objects.requireNonNull(combiner, "combiner must not be null");
-        if (first instanceof Result.Ok(var a) && second instanceof Result.Ok(var b)) {
+        requireNonNull(first, "first must not be null");
+        requireNonNull(second, "second must not be null");
+        requireNonNull(combiner, "combiner must not be null");
+        if (first instanceof Ok(var a) && second instanceof Ok(var b)) {
             return Result.ok(combiner.apply(a, b));
         }
         return accumulatedErrors(first, second);
@@ -185,13 +199,11 @@ public final class Results {
             Result<B, ? extends E> second,
             Result<C, ? extends E> third,
             TriFunction<? super A, ? super B, ? super C, ? extends R> combiner) {
-        Objects.requireNonNull(first, "first must not be null");
-        Objects.requireNonNull(second, "second must not be null");
-        Objects.requireNonNull(third, "third must not be null");
-        Objects.requireNonNull(combiner, "combiner must not be null");
-        if (first instanceof Result.Ok(var a)
-                && second instanceof Result.Ok(var b)
-                && third instanceof Result.Ok(var c)) {
+        requireNonNull(first, "first must not be null");
+        requireNonNull(second, "second must not be null");
+        requireNonNull(third, "third must not be null");
+        requireNonNull(combiner, "combiner must not be null");
+        if (first instanceof Ok(var a) && second instanceof Ok(var b) && third instanceof Ok(var c)) {
             return Result.ok(combiner.apply(a, b, c));
         }
         return accumulatedErrors(first, second, third);
@@ -201,7 +213,7 @@ public final class Results {
     private static <R, E> Result<R, List<E>> accumulatedErrors(Result<?, ? extends E>... results) {
         var errors = new ArrayList<E>(results.length);
         for (var result : results) {
-            if (result instanceof Result.Err(var error)) {
+            if (result instanceof Err(var error)) {
                 errors.add(error);
             }
         }
@@ -210,7 +222,7 @@ public final class Results {
 
     /** Reverses {@link Result#toEither()} by mapping Left to Err and Right to Ok. */
     public static <T, E> Result<T, E> fromEither(Either<? extends E, ? extends T> either) {
-        Objects.requireNonNull(either, "either must not be null");
+        requireNonNull(either, "either must not be null");
         return either.fold(Result::err, Result::ok);
     }
 
@@ -222,34 +234,22 @@ public final class Results {
 
     @SuppressWarnings("exports")
     public static <T, E> Result<T, E> fromNullable(@Nullable T value, Supplier<? extends E> errorSupplier) {
-        Objects.requireNonNull(errorSupplier, "errorSupplier must not be null");
+        requireNonNull(errorSupplier, "errorSupplier must not be null");
         return value != null ? Result.ok(value) : Result.err(errorSupplier.get());
-    }
-
-    private static <T, X extends Exception> Result<T, X> capture(Class<X> type, Exception e) {
-        if (type.isInstance(e)) {
-            return Result.err(type.cast(e));
-        }
-        throw Results.sneakyThrow(e);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <X extends Throwable> RuntimeException sneakyThrow(Throwable throwable) throws X {
-        throw (X) throwable;
     }
 
     private static final class FirstErrorAcc<T, E> {
         private List<T> values = new ArrayList<>();
-        private Result.@Nullable Err<T, E> firstError;
+        private @Nullable Err<T, E> firstError;
 
         void add(Result<T, E> result) {
-            Objects.requireNonNull(result, "result must not be null");
+            requireNonNull(result, "result must not be null");
             if (firstError != null) {
                 return;
             }
             switch (result) {
-                case Result.Ok<T, E> ok -> values.add(ok.value());
-                case Result.Err<T, E> err -> {
+                case Ok<T, E> ok -> values.add(ok.value());
+                case Err<T, E> err -> {
                     firstError = err;
                     values = List.of();
                 }
@@ -257,7 +257,7 @@ public final class Results {
         }
 
         FirstErrorAcc<T, E> merge(FirstErrorAcc<T, E> other) {
-            if (this.firstError != null) {
+            if (firstError != null) {
                 return this;
             }
             if (other.firstError != null) {
@@ -268,10 +268,7 @@ public final class Results {
         }
 
         Result<List<T>, E> finish() {
-            if (firstError != null) {
-                return Result.Err.propagate(firstError);
-            }
-            return Result.ok(List.copyOf(values));
+            return firstError == null ? Result.ok(List.copyOf(values)) : Err.propagate(firstError);
         }
     }
 
@@ -280,14 +277,14 @@ public final class Results {
         private @Nullable ArrayList<E> errors;
 
         void add(Result<T, E> result) {
-            Objects.requireNonNull(result, "result must not be null");
+            requireNonNull(result, "result must not be null");
             switch (result) {
-                case Result.Ok(var value) -> {
+                case Ok(var value) -> {
                     if (errors == null) {
                         values.add(value);
                     }
                 }
-                case Result.Err(var error) -> {
+                case Err(var error) -> {
                     if (errors == null) {
                         errors = new ArrayList<>();
                         values = List.of();
@@ -298,24 +295,19 @@ public final class Results {
         }
 
         AllErrorsAcc<T, E> merge(AllErrorsAcc<T, E> other) {
-            if (errors != null) {
-                if (other.errors != null) {
-                    errors.addAll(other.errors);
-                }
-                return this;
-            }
-            if (other.errors != null) {
+            if (errors == null && other.errors != null) {
                 return other;
             }
-            values.addAll(other.values);
+            if (errors == null) {
+                values.addAll(other.values);
+            } else if (other.errors != null) {
+                errors.addAll(other.errors);
+            }
             return this;
         }
 
         Result<List<T>, List<E>> finish() {
-            if (errors != null) {
-                return Result.err(List.copyOf(errors));
-            }
-            return Result.ok(List.copyOf(values));
+            return errors == null ? Result.ok(List.copyOf(values)) : Result.err(List.copyOf(errors));
         }
     }
 
@@ -324,16 +316,16 @@ public final class Results {
         private final ArrayList<E> errors = new ArrayList<>();
 
         void add(Result<T, E> result) {
-            Objects.requireNonNull(result, "result must not be null");
+            requireNonNull(result, "result must not be null");
             switch (result) {
-                case Result.Ok(var value) -> values.add(value);
-                case Result.Err(var error) -> errors.add(error);
+                case Ok(var value) -> values.add(value);
+                case Err(var error) -> errors.add(error);
             }
         }
 
         PartitionAcc<T, E> merge(PartitionAcc<T, E> other) {
-            this.values.addAll(other.values);
-            this.errors.addAll(other.errors);
+            values.addAll(other.values);
+            errors.addAll(other.errors);
             return this;
         }
 

@@ -15,26 +15,25 @@ repositories {
 }
 
 java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
     withSourcesJar()
     withJavadocJar()
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.release = 21
-    options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
-    // JDK 21 needs this flag to read type-use annotations from class files.
-    options.compilerArgs.add("-XDaddTypeAnnotationsToSymbol=true")
+    // The -XD flag lets NullAway read type-use annotations from class files on JDK 21.
+    options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror", "-XDaddTypeAnnotationsToSymbol=true"))
     options.errorprone {
         error("NullAway")
-        option("NullAway:OnlyNullMarked", true)
-        option("NullAway:JSpecifyMode", true)
+        option("NullAway:OnlyNullMarked")
+        option("NullAway:JSpecifyMode")
     }
 }
 
 tasks.javadoc {
-    options.encoding = "UTF-8"
-    (options as StandardJavadocDocletOptions).apply {
+    with(options as StandardJavadocDocletOptions) {
+        encoding = "UTF-8"
         addBooleanOption("Xdoclint:all,-missing", true)
         addBooleanOption("Werror", true)
     }
@@ -46,7 +45,6 @@ dependencies {
 
     compileOnly(libs.jspecify)
 
-    testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
@@ -60,9 +58,12 @@ publishing {
         create<MavenPublication>("library") {
             from(components["java"])
             pom {
+                val repository = "gate-guardian/okor"
+                val repositoryUrl = "https://github.com/$repository"
+
                 name = project.name
                 description = project.description
-                url = "https://github.com/gate-guardian/okor"
+                url = repositoryUrl
                 licenses {
                     license {
                         name = "Apache License, Version 2.0"
@@ -77,13 +78,13 @@ publishing {
                     }
                 }
                 scm {
-                    connection = "scm:git:https://github.com/gate-guardian/okor.git"
-                    developerConnection = "scm:git:ssh://git@github.com/gate-guardian/okor.git"
-                    url = "https://github.com/gate-guardian/okor"
+                    connection = "scm:git:$repositoryUrl.git"
+                    developerConnection = "scm:git:ssh://git@github.com/$repository.git"
+                    url = repositoryUrl
                 }
                 issueManagement {
                     system = "GitHub Issues"
-                    url = "https://github.com/gate-guardian/okor/issues"
+                    url = "$repositoryUrl/issues"
                 }
             }
         }
@@ -93,12 +94,8 @@ publishing {
             name = "MorphismMC"
             url = uri("https://repo.morphismmc.net/releases")
             credentials {
-                username = providers.environmentVariable("MORPHISMMC_MAVEN_USERNAME")
-                    .orElse(providers.gradleProperty("morphismmcMavenUsername"))
-                    .orNull
-                password = providers.environmentVariable("MORPHISMMC_MAVEN_PASSWORD")
-                    .orElse(providers.gradleProperty("morphismmcMavenPassword"))
-                    .orNull
+                username = providers.environmentVariable("MORPHISMMC_MAVEN_USERNAME").orNull
+                password = providers.environmentVariable("MORPHISMMC_MAVEN_PASSWORD").orNull
             }
         }
     }

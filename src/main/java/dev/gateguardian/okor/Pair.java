@@ -2,15 +2,16 @@
 
 package dev.gateguardian.okor;
 
+import static java.util.Objects.requireNonNull;
+
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 
 public record Pair<A, B>(A first, B second) {
 
     public Pair {
-        Objects.requireNonNull(first, "first must not be null");
-        Objects.requireNonNull(second, "second must not be null");
+        requireNonNull(first, "first must not be null");
+        requireNonNull(second, "second must not be null");
     }
 
     public static <A, B> Pair<A, B> of(A first, B second) {

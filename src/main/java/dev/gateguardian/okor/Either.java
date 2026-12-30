@@ -2,7 +2,8 @@
 
 package dev.gateguardian.okor;
 
-import java.util.Objects;
+import static java.util.Objects.requireNonNull;
+
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -28,7 +29,7 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
 
     /** Returns true only for a left value that matches the predicate. */
     default boolean isLeft(Predicate<? super L> predicate) {
-        Objects.requireNonNull(predicate, "predicate must not be null");
+        requireNonNull(predicate, "predicate must not be null");
         return this instanceof Left(var value) && predicate.test(value);
     }
 
@@ -38,12 +39,12 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
 
     /** Returns true only for a right value that matches the predicate. */
     default boolean isRight(Predicate<? super R> predicate) {
-        Objects.requireNonNull(predicate, "predicate must not be null");
+        requireNonNull(predicate, "predicate must not be null");
         return this instanceof Right(var value) && predicate.test(value);
     }
 
     default <L2> Either<L2, R> mapLeft(Function<? super L, ? extends L2> mapper) {
-        Objects.requireNonNull(mapper, "mapper must not be null");
+        requireNonNull(mapper, "mapper must not be null");
         return switch (this) {
             case Left(var value) -> left(mapper.apply(value));
             case Right<L, R> right -> right.withLeftType();
@@ -51,7 +52,7 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
     }
 
     default <R2> Either<L, R2> mapRight(Function<? super R, ? extends R2> mapper) {
-        Objects.requireNonNull(mapper, "mapper must not be null");
+        requireNonNull(mapper, "mapper must not be null");
         return switch (this) {
             case Left<L, R> left -> left.withRightType();
             case Right(var value) -> right(mapper.apply(value));
@@ -61,8 +62,8 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
     /** Preserves the branch and invokes exactly one of the two mappers. */
     default <L2, R2> Either<L2, R2> mapBoth(
             Function<? super L, ? extends L2> onLeft, Function<? super R, ? extends R2> onRight) {
-        Objects.requireNonNull(onLeft, "onLeft must not be null");
-        Objects.requireNonNull(onRight, "onRight must not be null");
+        requireNonNull(onLeft, "onLeft must not be null");
+        requireNonNull(onRight, "onRight must not be null");
         return switch (this) {
             case Left(var value) -> left(onLeft.apply(value));
             case Right(var value) -> right(onRight.apply(value));
@@ -71,25 +72,25 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
 
     /** Maps a left value to either branch and passes a right value through unchanged. */
     default <L2> Either<L2, R> flatMapLeft(Function<? super L, ? extends Either<L2, R>> mapper) {
-        Objects.requireNonNull(mapper, "mapper must not be null");
+        requireNonNull(mapper, "mapper must not be null");
         return switch (this) {
-            case Left(var value) -> Objects.requireNonNull(mapper.apply(value), "mapper returned null");
+            case Left(var value) -> requireNonNull(mapper.apply(value), "mapper returned null");
             case Right<L, R> right -> right.withLeftType();
         };
     }
 
     /** Maps a right value to either branch and passes a left value through unchanged. */
     default <R2> Either<L, R2> flatMapRight(Function<? super R, ? extends Either<L, R2>> mapper) {
-        Objects.requireNonNull(mapper, "mapper must not be null");
+        requireNonNull(mapper, "mapper must not be null");
         return switch (this) {
             case Left<L, R> left -> left.withRightType();
-            case Right(var value) -> Objects.requireNonNull(mapper.apply(value), "mapper returned null");
+            case Right(var value) -> requireNonNull(mapper.apply(value), "mapper returned null");
         };
     }
 
     /** Observes a left value if present and returns this instance. */
     default Either<L, R> inspectLeft(Consumer<? super L> action) {
-        Objects.requireNonNull(action, "action must not be null");
+        requireNonNull(action, "action must not be null");
         if (this instanceof Left(var value)) {
             action.accept(value);
         }
@@ -98,7 +99,7 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
 
     /** Observes a right value if present and returns this instance. */
     default Either<L, R> inspectRight(Consumer<? super R> action) {
-        Objects.requireNonNull(action, "action must not be null");
+        requireNonNull(action, "action must not be null");
         if (this instanceof Right(var value)) {
             action.accept(value);
         }
@@ -110,11 +111,11 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
     }
 
     default <T> T fold(Function<? super L, ? extends T> onLeft, Function<? super R, ? extends T> onRight) {
-        Objects.requireNonNull(onLeft, "onLeft must not be null");
-        Objects.requireNonNull(onRight, "onRight must not be null");
+        requireNonNull(onLeft, "onLeft must not be null");
+        requireNonNull(onRight, "onRight must not be null");
         return switch (this) {
-            case Left(var value) -> Objects.requireNonNull(onLeft.apply(value), "onLeft returned null");
-            case Right(var value) -> Objects.requireNonNull(onRight.apply(value), "onRight returned null");
+            case Left(var value) -> requireNonNull(onLeft.apply(value), "onLeft returned null");
+            case Right(var value) -> requireNonNull(onRight.apply(value), "onRight returned null");
         };
     }
 
@@ -128,7 +129,7 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
 
     record Left<L, R>(L value) implements Either<L, R> {
         public Left {
-            Objects.requireNonNull(value, "value must not be null");
+            requireNonNull(value, "value must not be null");
         }
 
         // Left stores only L, so its right type can change without copying the value.
@@ -140,7 +141,7 @@ public sealed interface Either<L, R> permits Either.Left, Either.Right {
 
     record Right<L, R>(R value) implements Either<L, R> {
         public Right {
-            Objects.requireNonNull(value, "value must not be null");
+            requireNonNull(value, "value must not be null");
         }
 
         // Right stores only R, so its left type can change without copying the value.

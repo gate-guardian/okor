@@ -4,12 +4,12 @@ Instructions for coding agents working on **okor** (`dev.gateguardian.okor`). Se
 
 ## Commands
 
-Building requires OpenJDK 21.0.8+ (in the 21 line) or JDK 22+ for NullAway's JSpecify mode; compiled bytecode targets Java 21. Nix users can run `nix develop`. Use the bundled Gradle Wrapper:
+Use the [OpenJDK 21 toolchain](CONTRIBUTING.md#prerequisites) (`nix develop` on Nix) and the bundled Gradle Wrapper.
 
 ```bash
 ./gradlew check                 # Unit tests and Spotless check
 ./gradlew build                 # Full build: check + jar, sourcesJar, javadocJar
-./gradlew test --tests '*Name*' # Run a targeted JUnit 5 test class or method
+./gradlew test --tests '*Name*' # Run a targeted JUnit 6 test class or method
 ./gradlew formatDiff            # Format Java lines changed vs. Git HEAD (Open Java Format)
 ./gradlew spotlessApply         # Format all Java main and test sources
 ./gradlew publishToMavenLocal   # Publish locally for downstream testing
@@ -18,7 +18,7 @@ Building requires OpenJDK 21.0.8+ (in the 21 line) or JDK 22+ for NullAway's JSp
 ## Layout
 
 * `src/main/java/dev/gateguardian/okor/` — Public API (`Result`, `Either`, `Pair`, `Unit`, `Results`, `@NullMarked` `package-info.java`) and `src/main/java/module-info.java`.
-* `src/test/java/dev/gateguardian/okor/` — JUnit 5 test suite.
+* `src/test/java/dev/gateguardian/okor/` — JUnit 6 test suite.
 * `build.gradle.kts`, `gradle.properties`, `gradle/libs.versions.toml` — Gradle build, version catalog, Error Prone + NullAway, Spotless, Javadoc, and Maven publishing.
 * `.github/`, `release-please-config.json` — CI, Release Please, Dependabot, and templates.
 

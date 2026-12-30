@@ -2,6 +2,8 @@
 
 package dev.gateguardian.okor;
 
+import static dev.gateguardian.okor.TestAssertions.assertRejectsNull;
+import static dev.gateguardian.okor.TestAssertions.assertUnmodifiableListEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -40,9 +42,7 @@ final class ResultsTest {
         Result<List<Number>, CharSequence> result = Results.all(inputs);
         inputs.clear();
 
-        var values = result.expect("all succeeded");
-        assertEquals(List.of(2, 1, 2), values);
-        assertThrows(UnsupportedOperationException.class, () -> values.add(3));
+        assertUnmodifiableListEquals(List.of(2, 1, 2), result.expect("all succeeded"));
     }
 
     @Test
@@ -60,9 +60,10 @@ final class ResultsTest {
     @Test
     @SuppressWarnings("NullAway")
     void traversalRejectsNullInputsAndResults() {
-        assertThrows(NullPointerException.class, () -> Results.all(null));
-        assertThrows(NullPointerException.class, () -> Results.all(Arrays.asList(Result.ok(1), null)));
-        assertThrows(NullPointerException.class, () -> Results.mapUntilError(List.of(1), n -> null));
+        assertRejectsNull(() -> Results.all(null));
+        assertRejectsNull(() -> Results.all(Arrays.asList(Result.ok(1), null)));
+        assertRejectsNull(() -> Results.mapUntilError(List.of(), null));
+        assertRejectsNull(() -> Results.mapUntilError(List.of(1), n -> null));
     }
 
     @Test
@@ -82,8 +83,7 @@ final class ResultsTest {
     void mapUntilErrorReturnsMappedValuesInOrder() {
         var values = Results.mapUntilError(List.of("80", "443"), s -> Result.ok(Integer.parseInt(s)))
                 .expect("valid ports");
-        assertEquals(List.of(80, 443), values);
-        assertThrows(UnsupportedOperationException.class, () -> values.add(8080));
+        assertUnmodifiableListEquals(List.of(80, 443), values);
     }
 
     @Test
@@ -99,11 +99,12 @@ final class ResultsTest {
     void parallelCollectorsPreserveEncounterOrder() {
         var numbers = IntStream.range(0, 5_000).boxed().toList();
         var successes = numbers.stream().map(Result::<Integer, String>ok).toList();
-        var values =
-                successes.parallelStream().collect(Results.toListOrFirstError()).expect("all succeeded");
-        assertEquals(numbers, values);
-        assertThrows(UnsupportedOperationException.class, () -> values.add(1));
-        assertEquals(Result.ok(numbers), successes.parallelStream().collect(Results.toListOrAllErrors()));
+        assertUnmodifiableListEquals(
+                numbers,
+                successes.parallelStream().collect(Results.toListOrFirstError()).expect("all succeeded"));
+        assertUnmodifiableListEquals(
+                numbers,
+                successes.parallelStream().collect(Results.toListOrAllErrors()).expect("all succeeded"));
 
         var mixed = new ArrayList<>(successes);
         Result<Integer, String> first = Result.err("first");
@@ -114,8 +115,7 @@ final class ResultsTest {
                 .collect(Results.toListOrAllErrors())
                 .errOptional()
                 .orElseThrow();
-        assertEquals(List.of("first", "last"), errors);
-        assertThrows(UnsupportedOperationException.class, () -> errors.add("extra"));
+        assertUnmodifiableListEquals(List.of("first", "last"), errors);
         assertEquals(
                 new Results.Partition<>(numbers, errors), mixed.parallelStream().collect(Results.toPartition()));
     }
@@ -128,20 +128,16 @@ final class ResultsTest {
         values.clear();
         errors.clear();
 
-        assertEquals(List.of(1), partition.values());
-        assertEquals(List.of("bad"), partition.errors());
-        assertThrows(
-                UnsupportedOperationException.class, () -> partition.values().clear());
-        assertThrows(
-                UnsupportedOperationException.class, () -> partition.errors().clear());
+        assertUnmodifiableListEquals(List.of(1), partition.values());
+        assertUnmodifiableListEquals(List.of("bad"), partition.errors());
     }
 
     @Test
     void collectorsRejectNullEvenAfterAnError() {
         List<Result<Integer, String>> inputs = Arrays.asList(Result.ok(1), Result.err("first"), null);
-        assertThrows(NullPointerException.class, () -> inputs.stream().collect(Results.toListOrFirstError()));
-        assertThrows(NullPointerException.class, () -> inputs.stream().collect(Results.toListOrAllErrors()));
-        assertThrows(NullPointerException.class, () -> inputs.stream().collect(Results.toPartition()));
+        assertRejectsNull(() -> inputs.stream().collect(Results.toListOrFirstError()));
+        assertRejectsNull(() -> inputs.stream().collect(Results.toListOrAllErrors()));
+        assertRejectsNull(() -> inputs.stream().collect(Results.toPartition()));
     }
 
     @Test
@@ -152,21 +148,26 @@ final class ResultsTest {
             throw missing;
         });
         assertSame(missing, failed.errOptional().orElseThrow());
+    }
 
+    @Test
+    void bothCatchingMethodsPropagateUnmatchedExceptionsUnchanged() {
         var bug = new IllegalStateException();
+        Results.ThrowingSupplier<Integer, IOException> supplier = () -> {
+            throw bug;
+        };
+        assertSame(bug, assertThrows(IllegalStateException.class, () -> Results.catching(IOException.class, supplier)));
         assertSame(
                 bug,
-                assertThrows(
-                        IllegalStateException.class,
-                        () -> Results.catching(IOException.class, () -> {
-                            throw bug;
-                        })));
+                assertThrows(IllegalStateException.class, () -> Results.runCatching(IOException.class, supplier::get)));
     }
 
     @Test
     @SuppressWarnings("NullAway")
     void catchingRejectsNullOutsideTheExceptionHandler() {
-        assertThrows(NullPointerException.class, () -> Results.catching(Exception.class, () -> null));
+        assertRejectsNull(() -> Results.catching(Exception.class, () -> null));
+        assertRejectsNull(() -> Results.catching(Exception.class, null));
+        assertRejectsNull(() -> Results.runCatching(Exception.class, null));
     }
 
     @Test
@@ -183,13 +184,10 @@ final class ResultsTest {
         });
         assertSame(failure, failed.errOptional().orElseThrow());
         var fatal = new AssertionError();
-        assertSame(
-                fatal,
-                assertThrows(
-                        AssertionError.class,
-                        () -> Results.runCatching(Exception.class, () -> {
-                            throw fatal;
-                        })));
+        Results.ThrowingRunnable<Exception> action = () -> {
+            throw fatal;
+        };
+        assertSame(fatal, assertThrows(AssertionError.class, () -> Results.runCatching(Exception.class, action)));
     }
 
     @Test
@@ -216,10 +214,25 @@ final class ResultsTest {
         var errors = Results.zipOrAccumulate(first, last, (a, b) -> fail())
                 .errOptional()
                 .orElseThrow();
-        assertEquals(List.of("first", "last"), errors);
-        assertThrows(UnsupportedOperationException.class, () -> errors.clear());
+        assertUnmodifiableListEquals(List.of("first", "last"), errors);
         assertEquals(Result.err(List.of("last")), Results.zipOrAccumulate(ok, last, (a, b) -> fail()));
         assertEquals(Result.err(errors), Results.zipOrAccumulate(first, ok, last, (a, b, c) -> fail()));
+    }
+
+    @Test
+    @SuppressWarnings("NullAway")
+    void zipValidatesSkippedArgumentsAndRejectsNullResults() {
+        Result<Integer, String> ok = Result.ok(1);
+        Result<Integer, String> err = Result.err("first");
+
+        assertRejectsNull(() -> Results.zip(err, ok, null));
+        assertRejectsNull(() -> Results.zip(err, ok, ok, null));
+        assertRejectsNull(() -> Results.zipOrAccumulate(err, ok, null));
+        assertRejectsNull(() -> Results.zipOrAccumulate(err, ok, ok, null));
+        assertRejectsNull(() -> Results.zip(err, null, (a, b) -> fail()));
+        assertRejectsNull(() -> Results.zipOrAccumulate(err, ok, null, (a, b, c) -> fail()));
+        assertRejectsNull(() -> Results.zip(ok, ok, (a, b) -> null));
+        assertRejectsNull(() -> Results.zipOrAccumulate(ok, ok, ok, (a, b, c) -> null));
     }
 
     @Test
@@ -246,9 +259,9 @@ final class ResultsTest {
     @Test
     @SuppressWarnings("NullAway")
     void conversionsRejectNullArgumentsAndErrors() {
-        assertThrows(NullPointerException.class, () -> Results.flatten(null));
-        assertThrows(NullPointerException.class, () -> Results.fromEither(null));
-        assertThrows(NullPointerException.class, () -> Results.fromNullable(null, () -> null));
-        assertThrows(NullPointerException.class, () -> Results.fromOptional(Optional.of("hi"), null));
+        assertRejectsNull(() -> Results.flatten(null));
+        assertRejectsNull(() -> Results.fromEither(null));
+        assertRejectsNull(() -> Results.fromNullable(null, () -> null));
+        assertRejectsNull(() -> Results.fromOptional(Optional.of("hi"), null));
     }
 }
