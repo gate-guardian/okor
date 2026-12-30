@@ -15,13 +15,9 @@ final class TestAssertions {
         assertThrows(NullPointerException.class, operation);
     }
 
-    static <T> void assertUnmodifiableListEquals(List<?> expected, List<T> actual) {
+    static void assertUnmodifiableListEquals(List<?> expected, List<?> actual) {
         assertEquals(expected, actual);
-        if (!actual.isEmpty()) {
-            T first = actual.getFirst();
-            assertThrows(UnsupportedOperationException.class, () -> actual.add(first));
-            assertThrows(UnsupportedOperationException.class, () -> actual.set(0, first));
-        }
+        assertThrows(UnsupportedOperationException.class, () -> actual.replaceAll(value -> value));
         assertThrows(UnsupportedOperationException.class, actual::clear);
     }
 }

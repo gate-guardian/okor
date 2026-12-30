@@ -68,7 +68,6 @@ public final class Results {
 
     /** Removes one level of nesting, returning the inner result or the outer error unchanged. */
     public static <T, E> Result<T, E> flatten(Result<Result<T, E>, E> nested) {
-        requireNonNull(nested, "nested must not be null");
         return nested.flatMap(Function.identity());
     }
 
@@ -83,13 +82,11 @@ public final class Results {
     /** Maps sequentially and stops at the first error. On success the list is unmodifiable. */
     public static <A, T, E> Result<List<T>, E> mapUntilError(
             Iterable<? extends A> inputs, Function<? super A, ? extends Result<? extends T, ? extends E>> mapper) {
-        requireNonNull(inputs, "inputs must not be null");
         requireNonNull(mapper, "mapper must not be null");
         var values = new ArrayList<T>();
         for (A element : inputs) {
             requireNonNull(element, "element must not be null");
-            var result = requireNonNull(mapper.apply(element), "mapper returned null");
-            switch (result) {
+            switch (mapper.apply(element)) {
                 case Ok(var value) -> values.add(value);
                 case Err<?, ? extends E> err -> {
                     return Err.propagate(err);
@@ -222,7 +219,6 @@ public final class Results {
 
     /** Reverses {@link Result#toEither()} by mapping Left to Err and Right to Ok. */
     public static <T, E> Result<T, E> fromEither(Either<? extends E, ? extends T> either) {
-        requireNonNull(either, "either must not be null");
         return either.fold(Result::err, Result::ok);
     }
 
@@ -277,7 +273,6 @@ public final class Results {
         private @Nullable ArrayList<E> errors;
 
         void add(Result<T, E> result) {
-            requireNonNull(result, "result must not be null");
             switch (result) {
                 case Ok(var value) -> {
                     if (errors == null) {
@@ -316,7 +311,6 @@ public final class Results {
         private final ArrayList<E> errors = new ArrayList<>();
 
         void add(Result<T, E> result) {
-            requireNonNull(result, "result must not be null");
             switch (result) {
                 case Ok(var value) -> values.add(value);
                 case Err(var error) -> errors.add(error);

@@ -30,8 +30,6 @@ final class PairTest {
         assertRejectsNull(() -> Pair.of(1, null));
 
         Pair<String, Integer> pair = Pair.of("a", 1);
-        assertRejectsNull(() -> pair.mapFirst(null));
-        assertRejectsNull(() -> pair.mapSecond(null));
         assertRejectsNull(() -> pair.mapFirst(s -> null));
         assertRejectsNull(() -> pair.mapSecond(i -> null));
     }

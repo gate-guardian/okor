@@ -133,11 +133,7 @@ public sealed interface Result<T, E> permits Result.Ok, Result.Err {
 
     /** Returns the success value or maps the error to a fallback value. */
     default T orElseMap(Function<? super E, ? extends T> mapper) {
-        requireNonNull(mapper, "mapper must not be null");
-        return switch (this) {
-            case Ok(var value) -> value;
-            case Err(var error) -> requireNonNull(mapper.apply(error), "mapper returned null");
-        };
+        return fold(Function.identity(), mapper);
     }
 
     <X extends Throwable> T orElseThrow(Function<? super E, ? extends X> exceptionMapper) throws X;
@@ -207,8 +203,7 @@ public sealed interface Result<T, E> permits Result.Ok, Result.Err {
 
         @Override
         public <X extends Throwable> T orElseThrow(Function<? super E, ? extends X> exceptionMapper) throws X {
-            requireNonNull(exceptionMapper, "exceptionMapper must not be null");
-            throw requireNonNull(exceptionMapper.apply(error), "exceptionMapper returned null");
+            throw exceptionMapper.apply(error);
         }
 
         @Override

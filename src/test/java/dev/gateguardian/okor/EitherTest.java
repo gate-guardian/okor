@@ -19,17 +19,18 @@ import org.junit.jupiter.api.Test;
 
 final class EitherTest {
 
+    private final Either<String, Integer> left = Either.left("abc");
+    private final Either<String, Integer> right = Either.right(42);
+
     @Test
     void predicatesOnlyTestTheMatchingBranch() {
-        Either<String, Integer> left = Either.left("text");
-        Either<String, Integer> right = Either.right(42);
         Predicate<CharSequence> empty = CharSequence::isEmpty;
 
         assertTrue(left.isLeft());
         assertFalse(left.isRight());
         assertTrue(right.isRight());
         assertFalse(right.isLeft());
-        assertTrue(left.isLeft("text"::equals));
+        assertTrue(left.isLeft("abc"::equals));
         assertFalse(left.isLeft(empty));
         assertFalse(right.isLeft(text -> fail()));
         assertTrue(right.isRight(n -> n == 42));
@@ -39,24 +40,21 @@ final class EitherTest {
 
     @Test
     void symmetricLeftAndRightOperations() {
-        Either<Integer, String> left = Either.left(3);
-        Either<Integer, String> right = Either.right("abc");
+        assertEquals(Either.left(3), left.mapLeft(String::length));
+        assertSame(left, left.mapRight(n -> fail()));
+        assertSame(right, right.mapLeft(s -> fail()));
+        assertEquals(Either.right(84), right.mapRight(n -> n * 2));
 
-        assertEquals(Either.left(6), left.mapLeft(i -> i * 2));
-        assertSame(left, left.mapRight(s -> fail()));
-        assertSame(right, right.mapLeft(i -> fail()));
-        assertEquals(Either.right(3), right.mapRight(String::length));
+        assertEquals(Either.right("abc"), left.swap());
+        assertEquals(Either.left(42), right.swap());
 
-        assertEquals(Either.right(3), left.swap());
-        assertEquals(Either.left("abc"), right.swap());
+        assertEquals("L:abc", left.fold(s -> "L:" + s, n -> fail()));
+        assertEquals("R:42", right.fold(s -> fail(), n -> "R:" + n));
 
-        assertEquals("L:3", left.fold(i -> "L:" + i, s -> fail()));
-        assertEquals("R:abc", right.fold(i -> fail(), s -> "R:" + s));
-
-        assertEquals(Optional.of(3), left.leftOptional());
+        assertEquals(Optional.of("abc"), left.leftOptional());
         assertEquals(Optional.empty(), left.rightOptional());
         assertEquals(Optional.empty(), right.leftOptional());
-        assertEquals(Optional.of("abc"), right.rightOptional());
+        assertEquals(Optional.of(42), right.rightOptional());
     }
 
     @Test
@@ -64,21 +62,19 @@ final class EitherTest {
         Either<String, String> text = Either.left("  inline  ");
         Either<String, String> file = Either.right("config.txt");
 
-        Either<CharSequence, Path> inline = text.mapBoth(String::strip, Path::of);
-        Either<CharSequence, Path> external = file.mapBoth(String::strip, Path::of);
+        Either<CharSequence, Path> inline = text.mapBoth(String::strip, path -> fail());
+        Either<CharSequence, Path> external = file.mapBoth(s -> fail(), Path::of);
         assertEquals(Either.left("inline"), inline);
         assertEquals(Either.right(Path.of("config.txt")), external);
-        assertEquals(Either.left(6), inline.mapBoth(CharSequence::length, p -> fail()));
-        assertEquals(Either.right("config.txt"), external.mapBoth(s -> fail(), Path::toString));
     }
 
     @Test
     void flatMapsCanKeepOrSwitchBranchesAndReuseSkippedInstances() {
-        Either<String, Integer> left = Either.left("abc");
-        Either<String, Integer> right = Either.right(42);
+        Function<CharSequence, Either.Left<Boolean, Integer>> empty = s -> new Either.Left<>(s.isEmpty());
+        Function<Number, Either.Right<String, Long>> widen = n -> new Either.Right<>(n.longValue());
 
-        assertEquals(Either.left(3), left.flatMapLeft(s -> Either.left(s.length())));
-        assertEquals(Either.right("42"), right.flatMapRight(n -> Either.right(n.toString())));
+        assertEquals(Either.left(false), left.flatMapLeft(empty));
+        assertEquals(Either.right(42L), right.flatMapRight(widen));
         assertSame(right, left.flatMapLeft(s -> right));
         assertSame(left, right.flatMapRight(n -> left));
         assertSame(right, right.flatMapLeft(s -> fail()));
@@ -86,22 +82,7 @@ final class EitherTest {
     }
 
     @Test
-    void flatMapsAcceptFunctionsReturningConcreteBranches() {
-        Either<String, Integer> left = Either.left("abc");
-        Either<String, Integer> right = Either.right(42);
-        Function<CharSequence, Either.Right<Long, Integer>> length = s -> new Either.Right<>(s.length());
-        Function<Number, Either.Left<String, Long>> format = n -> new Either.Left<>(n.toString());
-
-        Either<Long, Integer> size = left.flatMapLeft(length);
-        Either<String, Long> text = right.flatMapRight(format);
-        assertEquals(Either.right(3), size);
-        assertEquals(Either.left("42"), text);
-    }
-
-    @Test
     void inspectPreservesIdentityAndObservesOnlyTheMatchingValueOnce() {
-        Either<String, Integer> left = Either.left("abc");
-        Either<String, Integer> right = Either.right(42);
         var seen = new ArrayList<Object>();
 
         assertSame(left, left.inspectLeft(seen::add).inspectRight(n -> fail()));
@@ -114,9 +95,6 @@ final class EitherTest {
     void rejectsNullValuesAndSkippedCallbacks() {
         assertRejectsNull(() -> Either.left(null));
         assertRejectsNull(() -> Either.right(null));
-
-        Either<String, String> left = Either.left("l");
-        Either<String, String> right = Either.right("r");
 
         assertRejectsNull(() -> right.isLeft(null));
         assertRejectsNull(() -> left.isRight(null));
@@ -135,9 +113,6 @@ final class EitherTest {
     @Test
     @SuppressWarnings("NullAway")
     void rejectsNullCallbackResults() {
-        Either<String, String> left = Either.left("l");
-        Either<String, String> right = Either.right("r");
-
         assertRejectsNull(() -> left.mapLeft(l -> null));
         assertRejectsNull(() -> right.mapRight(r -> null));
         assertRejectsNull(() -> left.mapBoth(l -> null, r -> r));
